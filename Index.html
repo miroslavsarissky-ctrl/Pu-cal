@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>newcleo — Pu fast-reactor recycle calculator</title>
+<style>
+  :root {
+    /* Primary brand palette (print-safe, logo colors) */
+    --nc-teal:        #009EA1;
+    --nc-teal-dark:   #025152;
+    --nc-teal-light:  #21EAED;
+    --nc-orange:      #ED6C22;
+    --nc-orange-dark: #9A4311;
+    --nc-orange-light:#FD8F4B;
+    --nc-lead:        #768792;
+    --nc-lead-dark:   #313132;
+    --nc-lead-light:  #B4C1CB;
+    --nc-ink:         #313132;
+    --nc-pearl:       #EDEDED;
+    --nc-white:       #FFFFFF;
+
+    /* Semantic */
+    --bg-page:        #F7F7F5;
+    --bg-surface:     #FFFFFF;
+    --bg-subtle:      #F3F3F0;
+    --bg-hero:        var(--nc-teal-dark);
+
+    --fg-primary:     var(--nc-ink);
+    --fg-secondary:   #5A5F63;
+    --fg-tertiary:    var(--nc-lead);
+    --fg-on-dark:     #EDEDED;
+    --fg-on-dark-dim: var(--nc-lead-light);
+
+    --border-soft:    #E3E5E7;
+    --border-firm:    var(--nc-lead-light);
+
+    /* Typography */
+    --font-brand: 'Gotham', 'Montserrat', 'Helvetica Neue', Arial, sans-serif;
+
+    /* Geometry */
+    --radius-card: 8px;
+    --radius-pill: 999px;
+    --slash: -12deg;
+
+    /* Motion */
+    --ease: cubic-bezier(0.2, 0.0, 0.1, 1.0);
+    --motion-fast: 140ms;
+    --motion-normal: 220ms;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-page:      #1A1D1E;
+      --bg-surface:   #23272A;
+      --bg-subtle:    #2A2F32;
+      --fg-primary:   #E8E8E6;
+      --fg-secondary: #B4B4B0;
+      --fg-tertiary:  #9AA5AD;
+      --border-soft:  rgba(255, 255, 255, 0.08);
+      --border-firm:  rgba(255, 255, 255, 0.18);
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; font-synthesis: style weight; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg-page);
+    color: var(--fg-primary);
+    font-family: var(--font-brand);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+
+  /* ========================================================
+     HERO — dark teal banner with logotype and slash motif
+     ======================================================== */
+  .nc-hero {
+    background: var(--bg-hero);
+    color: var(--fg-on-dark);
+    padding: 2.75rem 1.5rem 2.5rem;
+  }
+  .nc-hero-inner { max-width: 1040px; margin: 0 auto; }
+
+  .nc-logotype {
+    display: inline-flex; align-items: baseline;
+    font-family: var(--font-brand);
+    font-weight: 900;
+    font-size: 40px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    margin-bottom: 18px;
+    position: relative;
+  }
+  .nc-logotype .nc-l-new {
+    color: var(--nc-teal-light);
+    font-style: italic;
+    margin-right: 0.04em;
+  }
+  .nc-logotype .nc-l-cleo {
+    color: var(--nc-orange-light);
+  }
+  .nc-logotype::after {
+    content: "";
+    position: absolute;
+    left: 8%; right: 8%;
+    bottom: -8px;
+    height: 3px;
+    background: var(--nc-lead-light);
+    transform: skewX(var(--slash));
+    opacity: 0.85;
+  }
+
+  .nc-eyebrow {
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.22em; text-transform: uppercase;
+    color: var(--nc-lead-light);
+    margin: 0 0 10px;
+  }
+  .nc-title {
+    font-family: var(--font-brand);
+    font-weight: 900; font-size: 34px;
+    line-height: 1.08; letter-spacing: -0.015em;
+    color: var(--fg-on-dark);
+    margin: 0 0 12px;
+  }
+  .nc-lead {
+    font-size: 15px; color: var(--fg-on-dark-dim);
+    max-width: 680px; margin: 0; line-height: 1.6;
+  }
+
+  /* ========================================================
+     PAGE
+     ======================================================== */
+  .nc-page {
+    max-width: 1040px; margin: 0 auto;
+    padding: 2.5rem 1.5rem 3rem;
+    background: var(--bg-surface);
+    min-height: 80vh;
+  }
+
+  /* Section labels — uppercase tracked caps in Lead Grey, with slash */
+  .nc-sec {
+    margin: 2rem 0 0.75rem;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .nc-sec:first-child { margin-top: 0; }
+  .nc-sec-slash {
+    width: 24px; height: 3px;
+    background: var(--nc-teal);
+    transform: skewX(var(--slash));
+    flex-shrink: 0;
+  }
+  .nc-sec-label {
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.22em; text-transform: uppercase;
+    color: var(--fg-tertiary);
+    margin: 0;
+  }
+  .nc-note {
+    font-size: 13px; color: var(--fg-secondary);
+    line-height: 1.55;
+    margin: 0 0 1rem;
+    max-width: 780px;
+  }
+
+  /* Pills — pill radius, teal-fill active */
+  .nc-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .nc-pill {
+    font-family: var(--font-brand);
+    font-size: 13px; font-weight: 400;
+    padding: 7px 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-firm);
+    background: var(--bg-surface);
+    color: var(--fg-primary);
+    cursor: pointer;
+    transition: border-color var(--motion-fast) var(--ease),
+                background var(--motion-fast) var(--ease),
+                color var(--motion-fast) var(--ease);
+  }
+  .nc-pill:hover { border-color: var(--nc-lead); }
+  .nc-pill.active {
+    background: var(--nc-teal); border-color: var(--nc-teal);
+    color: var(--nc-white); font-weight: 700;
+  }
+
+  /* Parameter cards */
+  .nc-param-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px; margin-bottom: 1.5rem;
+  }
+  .nc-param {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+  }
+  .nc-param-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 10px;
+  }
+  .nc-param-label {
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--fg-tertiary);
+  }
+  .nc-param-value {
+    font-family: var(--font-brand);
+    font-size: 16px; font-weight: 700;
+    color: var(--fg-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .nc-param-hint {
+    font-size: 11.5px; color: var(--fg-tertiary);
+    line-height: 1.5; margin-top: 8px;
+  }
+
+  /* Range slider */
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 3px;
+    background: var(--border-firm);
+    border-radius: 2px; outline: none;
+    padding: 0; margin: 6px 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 16px; height: 16px;
+    background: var(--nc-teal);
+    border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--bg-surface);
+    box-shadow: 0 0 0 1px var(--nc-teal);
+    transition: transform var(--motion-fast) var(--ease);
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.1); }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px; height: 16px;
+    background: var(--nc-teal);
+    border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--bg-surface);
+  }
+  input[type="range"]:focus { outline: none; }
+
+  /* Regime banner */
+  .nc-regime {
+    font-size: 13px; padding: 12px 16px;
+    border-radius: var(--radius-card);
+    line-height: 1.5;
+    margin-bottom: 1.5rem;
+    background: var(--bg-subtle);
+    border-left: 3px solid var(--nc-teal);
+  }
+  .nc-regime.is-growth {
+    border-left-color: var(--nc-orange);
+    background: rgba(237, 108, 34, 0.06);
+  }
+  .nc-regime strong { font-weight: 700; }
+
+  /* Methodology box */
+  .nc-methodology {
+    background: var(--bg-subtle);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+    font-size: 12px; color: var(--fg-secondary);
+    line-height: 1.65;
+    margin-bottom: 1.5rem;
+  }
+  .nc-methodology strong { color: var(--fg-primary); font-weight: 700; }
+
+  /* Hero result block */
+  .nc-hero-result {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-card);
+    padding: 24px 28px;
+    margin: 0.75rem 0 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .nc-hero-result::before {
+    content: ""; position: absolute;
+    left: -60px; top: -40px;
+    width: 260px; height: 4px;
+    background: var(--nc-orange);
+    transform: skewX(var(--slash));
+    opacity: 0.2;
+  }
+  .nc-hero-result-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .nc-hero-result-label {
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.22em; text-transform: uppercase;
+    color: var(--fg-tertiary);
+  }
+  .nc-hero-result-pu {
+    font-size: 12px; color: var(--fg-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .nc-hero-result-number {
+    font-family: var(--font-brand);
+    font-weight: 900; font-size: 72px;
+    line-height: 1; letter-spacing: -0.03em;
+    color: var(--nc-orange);
+    font-variant-numeric: tabular-nums;
+  }
+  .nc-hero-result-caption {
+    font-size: 13px; color: var(--fg-secondary);
+    margin-top: 8px; line-height: 1.55;
+  }
+  .nc-hero-result-caption strong {
+    color: var(--fg-primary); font-weight: 700;
+  }
+
+  /* US fleet bar */
+  .nc-fleet-bar-wrap {
+    margin-top: 18px; padding-top: 18px;
+    border-top: 1px solid var(--border-soft);
+  }
+  .nc-fleet-bar-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 8px;
+    font-size: 12px; color: var(--fg-tertiary);
+  }
+  .nc-fleet-bar-track {
+    position: relative; height: 14px;
+    background: var(--bg-subtle);
+    border-radius: 3px; overflow: hidden;
+  }
+  .nc-fleet-bar-fill {
+    height: 100%; background: var(--nc-teal);
+    width: 0; transition: width 300ms var(--ease);
+  }
+  .nc-fleet-bar-ticks {
+    position: relative; height: 14px;
+    margin-top: 4px;
+    font-size: 10px; color: var(--fg-tertiary);
+  }
+
+  /* Secondary metrics — borderless row */
+  .nc-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    margin-bottom: 1.75rem;
+    border-top: 1px solid var(--border-soft);
+  }
+  .nc-metric {
+    padding: 16px 20px 16px 0;
+    border-right: 1px solid var(--border-soft);
+  }
+  .nc-metric:last-child { border-right: 0; }
+  @media (max-width: 720px) {
+    .nc-metric { border-right: 0; border-bottom: 1px solid var(--border-soft); }
+    .nc-metric:last-child { border-bottom: 0; }
+  }
+  .nc-metric-label {
+    font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--fg-tertiary);
+    margin-bottom: 6px;
+  }
+  .nc-metric-value {
+    font-family: var(--font-brand);
+    font-weight: 700; font-size: 22px;
+    color: var(--fg-primary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .nc-metric-sub {
+    font-size: 11.5px; color: var(--fg-tertiary);
+    margin-top: 4px; line-height: 1.5;
+  }
+
+  /* Fission product strip + legend */
+  .nc-fp-bar {
+    display: flex; width: 100%; height: 20px;
+    border-radius: 3px; overflow: hidden;
+    border: 1px solid var(--border-soft);
+  }
+  .nc-fp-bar div { transition: flex 300ms var(--ease); }
+  .nc-fp-total-note {
+    font-size: 11.5px; color: var(--fg-tertiary);
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .nc-fp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px; margin-top: 14px; margin-bottom: 1.5rem;
+  }
+  .nc-fp-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-card);
+    padding: 12px 14px;
+    display: flex; gap: 12px;
+  }
+  .nc-fp-swatch {
+    width: 4px; flex-shrink: 0;
+    border-radius: 2px;
+    min-height: 100%;
+  }
+  .nc-fp-content { flex: 1; min-width: 0; }
+  .nc-fp-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 6px; gap: 8px;
+  }
+  .nc-fp-name {
+    font-family: var(--font-brand);
+    font-size: 13px; font-weight: 700;
+    color: var(--fg-primary);
+  }
+  .nc-fp-mass {
+    font-size: 12px; color: var(--fg-tertiary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .nc-fp-note {
+    font-size: 11.5px; color: var(--fg-secondary);
+    line-height: 1.55;
+  }
+
+  /* Chart + table */
+  .nc-chart-wrap {
+    margin: 0.5rem 0 1.5rem;
+    height: 200px;
+    position: relative;
+  }
+  table.nc-table {
+    width: 100%; border-collapse: collapse;
+    font-size: 12.5px;
+    font-family: var(--font-brand);
+    margin-bottom: 1.5rem;
+  }
+  .nc-table thead th {
+    text-align: right; padding: 10px 8px;
+    font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--fg-tertiary);
+    border-bottom: 1px solid var(--border-firm);
+    font-variant-numeric: tabular-nums;
+  }
+  .nc-table thead th:first-child { text-align: left; }
+  .nc-table tbody td {
+    text-align: right; padding: 8px;
+    border-bottom: 1px solid var(--border-soft);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-primary);
+  }
+  .nc-table tbody td:first-child { text-align: left; color: var(--fg-tertiary); }
+  .nc-table tbody td.loss { color: var(--nc-orange); }
+  .nc-table tfoot td {
+    text-align: right; padding: 10px 8px;
+    font-weight: 700; color: var(--nc-teal);
+    border-top: 1px solid var(--border-firm);
+    font-variant-numeric: tabular-nums;
+  }
+  .nc-table tfoot td:first-child { text-align: left; }
+  .nc-table .ellipsis {
+    text-align: center !important;
+    color: var(--fg-tertiary) !important;
+    padding: 8px !important;
+    font-style: italic;
+  }
+
+  /* Footer */
+  .nc-footer {
+    margin-top: 2.5rem; padding-top: 1.25rem;
+    border-top: 1px solid var(--border-soft);
+    font-size: 11px; color: var(--fg-tertiary);
+    letter-spacing: 0.04em;
+    display: flex; flex-wrap: wrap; gap: 16px;
+    justify-content: space-between; align-items: center;
+  }
+  .nc-footer-brand {
+    display: inline-flex; align-items: baseline;
+    font-weight: 900; font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+  .nc-footer-brand .n { color: var(--nc-teal); font-style: italic; margin-right: 0.04em; }
+  .nc-footer-brand .c { color: var(--nc-orange); }
+
+  /* Print */
+  @media print {
+    body { background: white; }
+    .nc-hero { background: white; color: var(--fg-primary); border-bottom: 2px solid var(--nc-teal); }
+    .nc-hero .nc-title, .nc-hero .nc-eyebrow, .nc-hero .nc-lead { color: var(--fg-primary) !important; }
+    .nc-logotype .nc-l-new { color: var(--nc-teal); }
+    .nc-logotype .nc-l-cleo { color: var(--nc-orange); }
+    .nc-logotype::after { background: var(--nc-lead); }
+    input[type="range"] { display: none; }
+    .nc-page { max-width: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nc-hero">
+  <div class="nc-hero-inner">
+    <div class="nc-logotype">
+      <span class="nc-l-new">new</span><span class="nc-l-cleo">cleo</span>
+    </div>
+    <p class="nc-eyebrow">Market intelligence &middot; technology benchmarks</p>
+    <h1 class="nc-title">Pu fast-reactor recycle calculator</h1>
+    <p class="nc-lead">Illustrative closed fuel cycle fissile-balance model: breeding from fertile U-238, effective reprocessing losses, and cumulative energy benchmarked against the US nuclear fleet.</p>
+  </div>
+</header>
+
+<main class="nc-page">
+
+  <div class="nc-sec">
+    <span class="nc-sec-slash"></span>
+    <p class="nc-sec-label">Energy per fission</p>
+  </div>
+  <p class="nc-note">Pu-239 total fission Q is commonly quoted near 210 MeV. The 207 MeV option is an illustrative recoverable-heat case after antineutrino losses; 200 MeV is the familiar round-number rule of thumb. Use these as sensitivity cases rather than precise plant values.</p>
+  <div class="nc-pills">
+    <button class="nc-pill active" data-mev="210">210 MeV &middot; total Q</button>
+    <button class="nc-pill" data-mev="207">207 MeV &middot; recoverable</button>
+    <button class="nc-pill" data-mev="200">200 MeV &middot; rule of thumb</button>
+  </div>
+
+  <div class="nc-sec">
+    <span class="nc-sec-slash"></span>
+    <p class="nc-sec-label">Reprocessing technology</p>
+  </div>
+  <p class="nc-note">PUREX is the industrial aqueous standard; pyroprocessing is a molten-salt electrorefining route used in some fast-reactor fuel-cycle concepts. The values below are illustrative scenario defaults, not universal technology constants. Custom keeps the slider free for your own value.</p>
+  <div class="nc-pills">
+    <button class="nc-pill active" data-preset="purex" data-loss="0.001">PUREX &middot; 0.1%</button>
+    <button class="nc-pill" data-preset="pyro" data-loss="0.010">Pyroprocessing &middot; 1.0%</button>
+    <button class="nc-pill" data-preset="custom" data-loss="0.050">Custom / illustrative</button>
+  </div>
+
+  <div class="nc-sec">
+    <span class="nc-sec-slash"></span>
+    <p class="nc-sec-label">Cycle parameters</p>
+  </div>
+  <p class="nc-note">Four variables close an illustrative fissile-balance model. Moving any slider recomputes everything below in real time.</p>
+
+  <div class="nc-param-grid">
+    <div class="nc-param">
+      <div class="nc-param-header">
+        <span class="nc-param-label">Initial Pu</span>
+        <span class="nc-param-value" id="pu-out">20 t</span>
+      </div>
+      <input type="range" id="pu" min="1" max="100" step="1" value="20" />
+      <div class="nc-param-hint">Illustrative starting fissile plutonium inventory, effectively Pu-239-equivalent. Everything downstream scales linearly with this input.</div>
+    </div>
+    <div class="nc-param">
+      <div class="nc-param-header">
+        <span class="nc-param-label">Conversion ratio</span>
+        <span class="nc-param-value" id="cr-out">0.90</span>
+      </div>
+      <input type="range" id="cr" min="0.50" max="1.20" step="0.01" value="0.90" />
+      <div class="nc-param-hint">Effective fissile conversion ratio used in this simplified model: Pu bred from fertile U-238 per unit of fissile Pu consumed. Actual values depend on core design, isotopics, blankets, and whether the metric is core-only or system-level.</div>
+    </div>
+    <div class="nc-param">
+      <div class="nc-param-header">
+        <span class="nc-param-label">Reprocessing loss</span>
+        <span class="nc-param-value" id="loss-out">0.1%</span>
+      </div>
+      <input type="range" id="loss" min="0" max="0.10" step="0.0005" value="0.001" />
+      <div class="nc-param-hint">Effective fissile recovery loss applied to recycled bred plutonium in this simplified model. This strongly influences the cumulative multiplier.</div>
+    </div>
+    <div class="nc-param">
+      <div class="nc-param-header">
+        <span class="nc-param-label">Thermal efficiency</span>
+        <span class="nc-param-value" id="eff-out">42%</span>
+      </div>
+      <input type="range" id="eff" min="0.30" max="0.50" step="0.01" value="0.42" />
+      <div class="nc-param-hint">Illustrative net plant thermal-to-electric efficiency assumption used only to convert thermal output into electrical output.</div>
+    </div>
+  </div>
+
+  <div class="nc-methodology">
+    <strong>Methodology.</strong> This calculator applies a simplified closed-fuel-cycle fissile balance to estimate the <strong>total electrical energy that can ultimately be generated</strong> from an initial fissile plutonium inventory. For each recycle pass, the model assumes the loaded fissile plutonium is fissioned, an additional quantity of fissile plutonium is bred from fertile U-238 according to the selected effective conversion ratio, and a fraction of that bred material is lost during reprocessing. The recovered fissile inventory is then recycled into the next pass, producing a geometric series when the recovery factor CR&middot;(1&minus;L) is below unity. Total fissile mass fissioned is converted to cumulative thermal energy using the selected energy release per Pu-239 fission, and thermal energy is then converted to electrical energy using the chosen net plant thermal efficiency. The result is therefore an illustrative cumulative electricity potential under the stated assumptions, not a time-based reactor performance forecast or an engineering core design model.
+  </div>
+
+  <div id="regime-note" class="nc-regime"></div>
+
+  <div class="nc-sec">
+    <span class="nc-sec-slash"></span>
+    <p class="nc-sec-label">US nuclear fleet benchmark</p>
+  </div>
+  <p class="nc-note">Cumulative electrical output under current assumptions, expressed as a multiple of 782 TWh — the US nuclear fleet's 2024 annual generation (94 reactors, EIA / IAEA PRIS).</p>
+
+  <div class="nc-hero-result">
+    <div class="nc-hero-result-top">
+      <span class="nc-hero-result-label">US fleet-years equivalent</span>
+      <span class="nc-hero-result-pu" id="hero-pu-label">from 20 t Pu</span>
+    </div>
+    <div class="nc-hero-result-number" id="us-mult">—</div>
+    <div class="nc-hero-result-caption" id="us-mult-sub">—</div>
+
+    <div class="nc-fleet-bar-wrap">
+      <div class="nc-fleet-bar-header">
+        <span>Electrical output vs one US fleet-year</span>
+        <span id="us-bar-ratio">—</span>
+      </div>
+      <div class="nc-fleet-bar-track">
+        <div class="nc-fleet-bar-fill" id="us-bar-fill"></div>
+      </div>
+      <div class="nc-fleet-bar-ticks" id="us-bar-ticks"></div>
+    </div>
+  </div>
+
+  <div class="nc-metrics">
+    <div class="nc-metric">
+      <div class="nc-metric-label">Pu fissioned</div>
+      <div class="nc-metric-value" id="m-fiss">—</div>
+      <div class="nc-metric-sub">cumulative across all passes</div>
+    </div>
+    <div class="nc-metric">
+      <div class="nc-metric-label">Thermal energy</div>
+      <div class="nc-metric-value" id="e-th">—</div>
+      <div class="nc-metric-sub" id="e-th-sub">—</div>
+    </div>
+    <div class="nc-metric">
+      <div class="nc-metric-label">Electrical energy</div>
+      <div class="nc-metric-value" id="e-el">—</div>
+      <div class="nc-metric-sub" id="e-el-sub">—</div>
+    </div>
+    <div class="nc-metric">
+      <div class="nc-metric-label">U-238 consumed</div>
+      <div class="nc-metric-value" id="m-du">—</div>
+      <div class="nc-metric-sub">fertile feed breeding chain</div>
+    </div>
+    <div class="nc-metric">
+      <div class="nc-metric-label">Pu to HLW</div>
+      <div class="nc-metric-value" id="m-loss">—</div>
+      <div class="nc-metric-sub">cumulative reprocessing losses</div>
+    </div>
+    <div class="nc-metric">
+      <div class="nc-metric-label">Recycle multiplier</div>
+      <div class="nc-metric-value" id="mult">—</div>
+      <div class="nc-metric-sub">1 / (1 &minus; CR&middot;(1&minus;L))</div>
+    </div>
+  </div>
+
+  <div class="nc-sec">
+    <span class="nc-sec-slash"></span>
+    <p class="nc-sec-label">Stylized fission product inventory</p>
+  </div>
+  <p class="nc-note">The mass fissioned is mapped into broad chemical families using an illustrative stylized split for communication purposes. A small fraction of mass is converted to energy via E = mc² and is subtracted. This section is not a substitute for a nuclear-data-based isotopic inventory calculation.</p>
+
+  <div class="nc-fp-bar" id="fp-bar"></div>
+  <div class="nc-fp-total-note" id="fp-total-note">—</div>
+  <div class="nc-fp-grid" id="fp-grid"></div>
+
+  <div class="nc-sec">
+    <span class="nc-sec-slash"></span>
+    <p class="nc-sec-label">Per-pass breakdown</p>
+  </div>
+  <p class="nc-note">Each bar is the fissile Pu loaded at the start of a recycle pass. The load shrinks by CR&middot;(1&minus;L) per pass until the inventory is effectively exhausted.</p>
+
+  <div class="nc-chart-wrap">
+    <canvas id="gen-chart"></canvas>
+  </div>
+
+  <div style="overflow-x: auto;">
+    <table class="nc-table">
+      <thead>
+        <tr>
+          <th>Pass</th>
+          <th>Pu loaded (t)</th>
+          <th>Pu bred (t)</th>
+          <th>Recovered (t)</th>
+          <th>Losses (t)</th>
+          <th>Cum. TWh th</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+      <tfoot id="table-foot"></tfoot>
+    </table>
+  </div>
+
+  <div class="nc-methodology" style="margin-top: 1rem;">
+    <strong>Physics basis.</strong> Pu-239 fission releases about 210 MeV total; a slightly lower recoverable-heat case is shown for sensitivity. At 210 MeV, 1 kg Pu-239 fissioned corresponds to about 23.55 GWh thermal (0.981 MWd/g). In this illustrative fissile-balance model, each pass consumes the loaded fissile Pu, breeds CR &times; (fissioned) from fertile U-238, and applies an effective recovery loss L to that bred plutonium before the recovered fissile mass is reloaded. The series sums to M₀ / (1 &minus; CR&middot;(1&minus;L)) when convergent. This is not a detailed reactor-core, isotopics, residence-time, cooling-time, fabrication, or throughput model. US benchmark: 782 TWh = US fleet generation in 2024. The fission-product split shown above is stylized for communication, not a nuclear-data output.
+  </div>
+
+  <footer class="nc-footer">
+    <span class="nc-footer-brand"><span class="n">new</span><span class="c">cleo</span></span>
+    <span>Market Intelligence &middot; <span id="gen-date"></span></span>
+    <span>Illustrative simplified model; not for engineering, licensing, or safeguards use.</span>
+  </footer>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+  var SPEED_OF_LIGHT = 299792458;
+  var MAX_PASSES = 80;
+  var US_FLEET_TWH = 782;
+
+  // Fission-product families colored from the newcleo secondary palette
+  // (energy-source palette repurposed as categorical data-vis colors)
+  var FP_GROUPS = [
+    { name: 'Noble gases (Xe, Kr)',         frac: 0.16, color: '#4A7793', note: 'Predominantly Xe and Kr isotopes. Captured or vented at reprocessing; Kr-85 is the main short-to-medium-term radiological consideration.' },
+    { name: 'Cs, Rb, I',                    frac: 0.13, color: '#6D648E', note: 'Cs-137 and I-129 dominate. Cs drives short-term heat load; I-129 drives long-term repository dose considerations.' },
+    { name: 'Sr, Ba',                       frac: 0.09, color: '#9A4311', note: 'Sr-90 is the alkaline-earth heat and dose driver during the first few hundred years of cooling.' },
+    { name: 'Y + lanthanides',              frac: 0.25, color: '#ED6C22', note: 'Rare earths (La, Ce, Nd, Pr, Sm, Eu). Largest single group by mass; neutron poisons that influence burnup limits.' },
+    { name: 'Zr, Nb',                       frac: 0.11, color: '#009EA1', note: 'Zr-93 has a very long half-life and contributes to long-term repository dose considerations. Nb is short-lived.' },
+    { name: 'Mo, Tc',                       frac: 0.11, color: '#5F8A6E', note: 'Tc-99 is highly mobile and long-lived, a key long-term repository dose contributor. Mo is stable and potentially recoverable.' },
+    { name: 'Ru, Rh, Pd (platinum group)',  frac: 0.13, color: '#768792', note: 'Platinum-group metals with potential economic recovery value. Pd-107 contributes to long-term activity.' },
+    { name: 'Other (halogens, minor)',      frac: 0.02, color: '#B4C1CB', note: 'Balance of yield, plus minor actinides bred by neutron capture. In a closed cycle, MAs are assumed recycled and ultimately fissioned.' }
+  ];
+
+  function el(id) { return document.getElementById(id); }
+  function fmt(v, d) {
+    if (!isFinite(v)) return '\u221E';
+    return Number(v).toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d});
+  }
+  function gwhPerKg(mev) {
+    return mev * 1.602e-13 * (6.022e23 / 239 * 1000) / 3.6e12;
+  }
+  function massToEnergyFrac(mev) {
+    var joulesPerFission = mev * 1.602176634e-13;
+    var kgPerAtom = 239 * 1.66053906660e-27;
+    return joulesPerFission / (kgPerAtom * SPEED_OF_LIGHT * SPEED_OF_LIGHT);
+  }
+
+  var chart = null;
+
+  document.querySelectorAll('.nc-pill[data-mev]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.nc-pill[data-mev]').forEach(function(b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      compute();
+    });
+  });
+  document.querySelectorAll('.nc-pill[data-preset]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.nc-pill[data-preset]').forEach(function(b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      el('loss').value = parseFloat(btn.getAttribute('data-loss'));
+      compute();
+    });
+  });
+  el('loss').addEventListener('input', function() {
+    var v = parseFloat(el('loss').value);
+    var purexActive = Math.abs(v - 0.001) < 0.0001;
+    var pyroActive = Math.abs(v - 0.010) < 0.0001;
+    document.querySelectorAll('.nc-pill[data-preset]').forEach(function(b) {
+      var p = b.getAttribute('data-preset');
+      b.classList.toggle('active',
+        (p === 'purex'  && purexActive) ||
+        (p === 'pyro'   && pyroActive) ||
+        (p === 'custom' && !purexActive && !pyroActive));
+    });
+  });
+
+  function compute() {
+    var M0  = parseFloat(el('pu').value);
+    var CR  = parseFloat(el('cr').value);
+    var L   = parseFloat(el('loss').value);
+    var eta = parseFloat(el('eff').value);
+    var mevBtn = document.querySelector('.nc-pill[data-mev].active');
+    var MEV = mevBtn ? parseFloat(mevBtn.getAttribute('data-mev')) : 210;
+    var GWH_PER_KG = gwhPerKg(MEV);
+    var MASS_TO_ENERGY = massToEnergyFrac(MEV);
+
+    el('pu-out').textContent   = Math.round(M0) + ' t';
+    el('cr-out').textContent   = CR.toFixed(2);
+    el('loss-out').textContent = (L * 100).toFixed(L < 0.01 ? 2 : 1) + '%';
+    el('eff-out').textContent  = Math.round(eta * 100) + '%';
+    el('hero-pu-label').textContent = 'from ' + Math.round(M0) + ' t Pu';
+
+    var r = CR * (1 - L);
+    var finite = r < 1;
+
+    var rows = [];
+    var loaded = M0;
+    var totalFiss = 0, totalBred = 0, totalLoss = 0;
+    var passCap = finite ? MAX_PASSES : 15;
+    for (var i = 0; i < passCap; i++) {
+      if (loaded < 1e-5 && finite) break;
+      var fissioned = loaded;
+      var bred = CR * fissioned;
+      var recovered = bred * (1 - L);
+      var losses = bred * L;
+      totalFiss += fissioned;
+      totalBred += bred;
+      totalLoss += losses;
+      rows.push({pass: i + 1, loaded: loaded, bred: bred, recovered: recovered, losses: losses, cumFiss: totalFiss});
+      loaded = recovered;
+    }
+
+    var totalFissAnalytic, totalLossAnalytic, totalBredAnalytic, multiplier;
+    if (finite) {
+      multiplier = 1 / (1 - r);
+      totalFissAnalytic = M0 * multiplier;
+      totalBredAnalytic = CR * totalFissAnalytic;
+      totalLossAnalytic = totalBredAnalytic * L;
+    } else {
+      multiplier = Infinity;
+      totalFissAnalytic = Infinity;
+      totalBredAnalytic = Infinity;
+      totalLossAnalytic = Infinity;
+    }
+
+    var note = el('regime-note');
+    if (finite) {
+      note.className = 'nc-regime';
+      note.innerHTML = '<strong style="color: var(--nc-teal);">Convergent regime.</strong> Per-pass recovery factor CR&middot;(1&minus;L) = ' + r.toFixed(4) + '. Under this simplified model the fissile inventory decays geometrically and cumulative totals are finite.';
+    } else {
+      note.className = 'nc-regime is-growth';
+      note.innerHTML = '<strong style="color: var(--nc-orange);">Growth regime.</strong> CR&middot;(1&minus;L) = ' + r.toFixed(4) + ' &ge; 1. Under this simplified model the fissile inventory does not converge to a finite cumulative total. First 15 illustrative passes are shown.';
+    }
+
+    var E_th_TWh = finite ? totalFissAnalytic * GWH_PER_KG : Infinity;
+    var E_el_TWh = finite ? E_th_TWh * eta : Infinity;
+    var GWy_el = finite ? E_el_TWh / 8.766 : Infinity;
+    var lfrYears200 = finite ? E_el_TWh * 1000 / (0.2 * 8.766) : Infinity;
+    var usFleetYears = finite ? E_el_TWh / US_FLEET_TWH : Infinity;
+
+    el('m-fiss').textContent = finite ? (fmt(totalFissAnalytic, 1) + ' t') : 'Open-ended';
+    el('e-th').textContent   = finite ? (fmt(E_th_TWh, 0) + ' TWh') : 'Open-ended';
+    el('e-th-sub').textContent = MEV + ' MeV \u00B7 ' + GWH_PER_KG.toFixed(2) + ' GWh/kg Pu-239';
+    el('e-el').textContent   = finite ? (fmt(E_el_TWh, 0) + ' TWh') : 'Open-ended';
+    el('e-el-sub').textContent = finite ? ('\u2248 ' + fmt(GWy_el, 1) + ' GWe\u00B7yr  \u00B7  \u2248 ' + fmt(lfrYears200, 0) + ' reactor-years of 200 MWe') : 'Open-ended under current assumptions.';
+    el('m-du').textContent   = finite ? (fmt(totalBredAnalytic * 238 / 239, 1) + ' t') : 'Open-ended';
+    el('m-loss').textContent = finite ? (fmt(totalLossAnalytic, 2) + ' t') : 'Open-ended';
+    el('mult').textContent   = finite ? (multiplier.toFixed(2) + '\u00D7') : 'Open-ended';
+
+    el('us-mult').textContent = finite ? (fmt(usFleetYears, 2) + '\u00D7') : 'Open-ended';
+    el('us-mult-sub').innerHTML = finite
+      ? ('Equivalent to <strong>' + fmt(usFleetYears, 2) + ' years</strong> of the full US nuclear fleet (94 reactors, ~97 GWe) at 2024 output — or a single 200 MWe LFR running for roughly ' + fmt(lfrYears200, 0) + ' reactor-years.')
+      : 'No finite cumulative fleet-year equivalent under current simplified assumptions.';
+
+    var maxScale = 10;
+    var ratioCapped = Math.min(finite ? usFleetYears : maxScale, maxScale);
+    el('us-bar-fill').style.width = (ratioCapped / maxScale * 100).toFixed(1) + '%';
+    el('us-bar-ratio').textContent = finite ? (fmt(usFleetYears, 2) + '\u00D7 fleet-years') : 'No finite total';
+    var usTicks = el('us-bar-ticks');
+    usTicks.innerHTML = '';
+    for (var t = 1; t <= maxScale; t++) {
+      var tick = document.createElement('div');
+      tick.style.cssText = 'position:absolute;left:' + (t / maxScale * 100) + '%;top:0;height:4px;border-left:1px dashed var(--border-firm);';
+      usTicks.appendChild(tick);
+      var label = document.createElement('span');
+      label.textContent = t + 'yr';
+      label.style.cssText = 'position:absolute;left:' + (t / maxScale * 100) + '%;top:4px;transform:translateX(-50%);font-size:10px;color:var(--fg-tertiary);';
+      usTicks.appendChild(label);
+    }
+
+    var fpTotal = finite ? totalFissAnalytic * (1 - MASS_TO_ENERGY) : null;
+    var fpBar = el('fp-bar');
+    fpBar.innerHTML = '';
+    var fpGrid = el('fp-grid');
+    fpGrid.innerHTML = '';
+    if (finite) {
+      el('fp-total-note').textContent = 'Total stylized fission product mass: ' + fmt(fpTotal, 1) + ' t  \u00B7  ' + fmt(totalFissAnalytic - fpTotal, 3) + ' t of matter converted to energy via E = mc\u00B2.';
+      FP_GROUPS.forEach(function(g) {
+        var mass = fpTotal * g.frac;
+        var seg = document.createElement('div');
+        seg.style.cssText = 'flex:' + (g.frac * 100) + ';background:' + g.color + ';';
+        seg.title = g.name + ': ' + fmt(mass, 2) + ' t (' + (g.frac * 100).toFixed(0) + '%)';
+        fpBar.appendChild(seg);
+
+        var card = document.createElement('div');
+        card.className = 'nc-fp-card';
+        card.innerHTML =
+          '<div class="nc-fp-swatch" style="background:' + g.color + ';"></div>' +
+          '<div class="nc-fp-content">' +
+            '<div class="nc-fp-header">' +
+              '<span class="nc-fp-name">' + g.name + '</span>' +
+              '<span class="nc-fp-mass">' + fmt(mass, 1) + ' t \u00B7 ' + (g.frac * 100).toFixed(0) + '%</span>' +
+            '</div>' +
+            '<div class="nc-fp-note">' + g.note + '</div>' +
+          '</div>';
+        fpGrid.appendChild(card);
+      });
+    } else {
+      el('fp-total-note').textContent = 'Growth regime — no finite cumulative fission-product total under current simplified assumptions.';
+      fpBar.innerHTML = '<div style="flex:1;background:rgba(237,108,34,0.25);"></div>';
+    }
+
+    var tbody = el('table-body');
+    tbody.innerHTML = '';
+    var showN = Math.min(rows.length, 12);
+    for (var k = 0; k < showN; k++) {
+      var row = rows[k];
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>P' + row.pass + '</td>' +
+        '<td>' + fmt(row.loaded, 2) + '</td>' +
+        '<td>' + fmt(row.bred, 2) + '</td>' +
+        '<td>' + fmt(row.recovered, 2) + '</td>' +
+        '<td class="loss">' + fmt(row.losses, 3) + '</td>' +
+        '<td>' + fmt(row.cumFiss * GWH_PER_KG, 0) + '</td>';
+      tbody.appendChild(tr);
+    }
+    if (rows.length > showN) {
+      var trMore = document.createElement('tr');
+      trMore.innerHTML = '<td colspan="6" class="ellipsis">\u2026 ' + (rows.length - showN) + ' further passes converge to totals below</td>';
+      tbody.appendChild(trMore);
+    }
+    var tfoot = el('table-foot');
+    tfoot.innerHTML =
+      '<tr>' +
+        '<td>Total</td>' +
+        '<td>' + (finite ? fmt(totalFissAnalytic, 1) : 'Open-ended') + '</td>' +
+        '<td>' + (finite ? fmt(totalBredAnalytic, 1) : 'Open-ended') + '</td>' +
+        '<td>' + (finite ? fmt(totalBredAnalytic * (1 - L), 1) : 'Open-ended') + '</td>' +
+        '<td>' + (finite ? fmt(totalLossAnalytic, 2) : 'Open-ended') + '</td>' +
+        '<td>' + (finite ? fmt(E_th_TWh, 0) : 'Open-ended') + '</td>' +
+      '</tr>';
+
+    var labels = rows.map(function(r) { return 'P' + r.pass; });
+    var data = rows.map(function(r) { return r.loaded; });
+    var ctx = el('gen-chart').getContext('2d');
+    var rs = getComputedStyle(document.documentElement);
+    var tc = rs.getPropertyValue('--fg-tertiary').trim() || '#768792';
+    var bc = rs.getPropertyValue('--border-soft').trim() || '#E3E5E7';
+    if (chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Pu loaded (t)',
+          data: data,
+          backgroundColor: '#009EA1',
+          borderRadius: 1,
+          barPercentage: 0.8,
+          categoryPercentage: 0.9
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#313132',
+            titleFont: { family: 'Gotham, Arial, sans-serif', size: 12, weight: '700' },
+            bodyFont: { family: 'Gotham, Arial, sans-serif', size: 12 },
+            padding: 8,
+            callbacks: { label: function(c) { return fmt(c.parsed.y, 2) + ' t Pu (pass ' + (c.dataIndex + 1) + ')'; } }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: tc, font: { size: 10, family: 'Gotham, Arial, sans-serif' } },
+            grid: { display: false },
+            border: { color: bc }
+          },
+          y: {
+            ticks: { color: tc, font: { size: 10, family: 'Gotham, Arial, sans-serif' } },
+            grid: { color: bc, drawBorder: false },
+            border: { display: false },
+            title: {
+              display: true, text: 'tonnes Pu',
+              color: tc, font: { size: 10, family: 'Gotham, Arial, sans-serif', weight: '700' }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  ['pu', 'cr', 'loss', 'eff'].forEach(function(id) {
+    el(id).addEventListener('input', compute);
+  });
+
+  var d = new Date();
+  var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  el('gen-date').textContent = months[d.getMonth()] + ' ' + d.getFullYear();
+
+  compute();
+})();
+</script>
+
+</body>
+</html>
